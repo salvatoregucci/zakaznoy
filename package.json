@@ -1,0 +1,13 @@
+{
+  "name": "iphone-preview-mini-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Desktop mini app for previewing HTML pages in iPhone-sized frames",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}
