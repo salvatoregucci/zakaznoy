@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iPhone Preview — локальный предпросмотр</title>
+<style>
+:root{color-scheme:light;--ink:#171717;--muted:#707070;--line:#e4e4e7;--panel:#fff;--bg:#f4f4f5}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+button,select{font:inherit}
+.app{min-height:100vh;display:flex;flex-direction:column}
+.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 1px 3px #00000008}
+.brand{font-size:16px;font-weight:700;margin-right:auto;white-space:nowrap}
+.control{display:flex;align-items:center;gap:8px;color:#444}
+select,.button{height:38px;border:1px solid #d4d4d8;border-radius:8px;background:#fff;color:var(--ink);padding:0 12px}
+select{min-width:220px}
+.button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:600}
+.button:hover{background:#f7f7f7}
+#fileInput{display:none}
+.status{color:var(--muted);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stage{flex:1;min-height:0;display:grid;place-items:center;overflow:auto;padding:20px}
+.empty{max-width:460px;text-align:center;color:var(--muted);padding:26px}
+.empty strong{display:block;color:#333;font-size:17px;margin-bottom:8px}
+.fit{position:relative;flex:none}
+.device{position:absolute;left:0;top:0;padding:11px;border:1px solid #555;background:#171717;border-radius:43px;box-shadow:0 20px 60px #0003,0 0 0 2px #222;transform-origin:top left;overflow:hidden}
+.screen{position:relative;overflow:hidden;background:#fff;border-radius:32px}
+iframe{display:block;border:0;background:#fff;width:100%;height:100%}
+.island{position:absolute;z-index:2;top:10px;left:50%;transform:translateX(-50%);height:26px;min-width:84px;border-radius:20px;background:#080808;pointer-events:none}
+.statusbar{position:absolute;z-index:3;top:7px;left:21px;right:21px;height:20px;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:#111;pointer-events:none;text-shadow:0 0 3px #fff}
+.status-icons{font-size:11px;letter-spacing:1px;background:#ffffffa8;padding:1px 4px;border-radius:6px}
+.home-indicator{position:absolute;z-index:3;bottom:7px;left:50%;transform:translateX(-50%);width:108px;height:4px;background:#111;border-radius:5px;pointer-events:none}
+.note{padding:9px 16px;text-align:center;color:var(--muted);font-size:12px}
+@media(max-width:650px){.toolbar{padding:11px;gap:9px}.brand{width:100%;margin-bottom:2px}.control{flex:1}.control select{min-width:0;width:100%}.status{max-width:100%;width:100%}.stage{padding:12px}.note{font-size:11px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="toolbar">
+    <div class="brand">📱 iPhone Preview</div>
+    <label class="control" for="modelSelect"><span>Модель</span>
+      <select id="modelSelect" aria-label="Выбрать модель iPhone"></select>
+    </label>
+    <button class="button" id="openButton" type="button">Открыть HTML-файл</button>
+    <input id="fileInput" type="file" accept=".html,.htm,text/html">
+    <span class="status" id="status">Выберите HTML-файл для предпросмотра</span>
+  </header>
+  <main class="stage" id="stage">
+    <div class="empty" id="empty"><strong>Предпросмотр на экране iPhone</strong>Нажмите «Открыть HTML-файл» и выберите сохранённую страницу заказа. Файл обрабатывается локально в браузере.</div>
+    <div class="fit" id="fit" hidden>
+      <div class="device" id="device">
+        <div class="screen" id="screen">
+          <iframe id="preview" title="Предпросмотр страницы на iPhone"></iframe>
+          <div class="statusbar"><span id="clock">9:41</span><span class="status-icons">●●●　◖)))　▰</span></div>
+          <div class="island" id="island" aria-hidden="true"></div>
+          <div class="home-indicator" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer class="note">Локальный визуальный предпросмотр адаптивной страницы, не полноценный эмулятор iOS. Масштаб экрана подгоняется под окно браузера.</footer>
+</div>
+<script>
+(() => {
+  // CSS viewport dimensions in logical pixels; intended for responsive layout checks.
+  const models = [
+    ['iPhone 13 mini',375,812,'notch'],['iPhone 13',390,844,'notch'],['iPhone 13 Pro',390,844,'notch'],['iPhone 13 Pro Max',428,926,'notch'],
+    ['iPhone 14',390,844,'notch'],['iPhone 14 Plus',428,926,'notch'],['iPhone 14 Pro',393,852,'island'],['iPhone 14 Pro Max',430,932,'island'],
+    ['iPhone 15',393,852,'island'],['iPhone 15 Plus',430,932,'island'],['iPhone 15 Pro',393,852,'island'],['iPhone 15 Pro Max',430,932,'island'],
+    ['iPhone 16e',390,844,'notch'],['iPhone 16',402,874,'island'],['iPhone 16 Plus',440,956,'island'],['iPhone 16 Pro',402,874,'island'],['iPhone 16 Pro Max',440,956,'island'],
+    ['iPhone 17',402,874,'island'],['iPhone 17 Air',420,912,'island'],['iPhone 17 Pro',402,874,'island'],['iPhone 17 Pro Max',440,956,'island']
+  ];
+  const select=document.getElementById('modelSelect'), stage=document.getElementById('stage');
+  const fit=document.getElementById('fit'), device=document.getElementById('device'), screen=document.getElementById('screen');
+  const frame=document.getElementById('preview'), island=document.getElementById('island'), fileInput=document.getElementById('fileInput');
+  const status=document.getElementById('status'); let pageUrl=null;
+  models.forEach((m,i)=>{const o=document.createElement('option');o.value=i;o.textContent=m[0];select.appendChild(o)});
+  select.value='3';
+  function resize(){
+    if(fit.hidden)return;
+    const [name,w,h,cutout]=models[Number(select.value)];
+    screen.style.width=w+'px'; screen.style.height=h+'px';
+    device.style.width=(w+22)+'px'; device.style.height=(h+22)+'px';
+    island.style.display=cutout==='island'?'block':'none';
+    island.style.width=cutout==='island'?'92px':'120px'; island.style.height=cutout==='island'?'26px':'30px';
+    const scale=Math.min((stage.clientWidth-24)/(w+22),(stage.clientHeight-24)/(h+22),1);
+    const sw=(w+22)*scale,sh=(h+22)*scale;
+    fit.style.width=sw+'px';fit.style.height=sh+'px';
+    device.style.transform=`scale(${scale})`;
+    fit.setAttribute('aria-label',`${name}, экран ${w} на ${h} CSS-пикселей`);
+  }
+  document.getElementById('openButton').addEventListener('click',()=>fileInput.click());
+  fileInput.addEventListener('change',()=>{
+    const file=fileInput.files&&fileInput.files[0];if(!file)return;
+    if(pageUrl)URL.revokeObjectURL(pageUrl);
+    pageUrl=URL.createObjectURL(file);frame.src=pageUrl;
+    document.getElementById('empty').hidden=true;fit.hidden=false;status.textContent=file.name;resize();
+  });
+  select.addEventListener('change',resize);
+  window.addEventListener('resize',resize);
+  if('ResizeObserver'in window)new ResizeObserver(resize).observe(stage);
+  document.getElementById('clock').textContent=new Intl.DateTimeFormat('ru',{hour:'2-digit',minute:'2-digit'}).format(new Date());
+  window.addEventListener('beforeunload',()=>{if(pageUrl)URL.revokeObjectURL(pageUrl)});
+})();
+</script>
+</body>
+</html>
